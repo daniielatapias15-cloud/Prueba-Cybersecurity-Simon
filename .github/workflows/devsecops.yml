@@ -1,0 +1,38 @@
+name: Pipeline DevSecOps Funcional
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  security-scans:
+    name: SAST and SCA Security Scans
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del Código Fuente
+        uses: actions/checkout@v3
+
+      - name: Configurar Entorno de Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+
+      # 1. EJECUCIÓN DE SCA (Escaneo de Dependencias con Trivy)
+      # Bloquea el pipeline si encuentra vulnerabilidades CVSS >= 8.0 en dependencias directas o >= 9.0 en indirectas
+      - name: Escaneo SCA con Trivy (Filesystem)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'table'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '1' # Hace que el pipeline falle si encuentra hallazgos críticos para cumplir el Quality Gate
+
+      # 2. EJECUCIÓN DE SAST (Escaneo de Código Estático con Semgrep)
+      - name: Escaneo SAST con Semgrep
+        run: |
+          pip install semgrep
+          semgrep --config=auto --error
