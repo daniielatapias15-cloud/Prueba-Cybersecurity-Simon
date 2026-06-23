@@ -20,19 +20,8 @@ jobs:
         with:
           python-version: '3.9'
 
-      # 1. EJECUCIÓN DE SCA (Escaneo de Dependencias con Trivy)
-      - name: Escaneo SCA con Trivy (Filesystem)
-        uses: aquasecurity/trivy-action@master
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'table'
-          severity: 'HIGH,CRITICAL'
-          exit-code: '1'
-
-      # BONUS REQUERIDO: Generación de SBOM en formato CycloneDX JSON
+      # PASO 1: Generar el SBOM primero (Para asegurar que siempre se cree el reporte CycloneDX)
       - name: Generar SBOM CycloneDX JSON
-        if: always() # Se ejecuta para generar el reporte de inventario
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: 'fs'
@@ -40,17 +29,26 @@ jobs:
           format: 'cyclonedx'
           output: 'sbom.json'
 
-      # Subir el archivo SBOM para que se pueda descargar desde GitHub
+      # PASO 2: Archivar el SBOM en GitHub para descarga
       - name: Archivar SBOM generado
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sbom-cyclonedx
           path: sbom.json
           retention-days: 5
 
-      # 2. EJECUCIÓN DE SAST (Escaneo de Código Estático con Semgrep)
+      # PASO 3: Ejecutar Semgrep SAST antes del bloqueo definitivo
       - name: Escaneo SAST con Semgrep
         run: |
           pip install semgrep
           semgrep --config=auto --error
+
+      # PASO 4: Escaneo SCA final que bloquea el pipeline si hay fallas (Quality Gate)
+      - name: Escaneo SCA con Trivy (Quality Gate)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'table'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '1'
