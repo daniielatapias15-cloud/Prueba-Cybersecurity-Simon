@@ -21,7 +21,6 @@ jobs:
           python-version: '3.9'
 
       # 1. EJECUCIÓN DE SCA (Escaneo de Dependencias con Trivy)
-      # Bloquea el pipeline si encuentra vulnerabilidades CVSS >= 8.0 en dependencias directas o >= 9.0 en indirectas
       - name: Escaneo SCA con Trivy (Filesystem)
         uses: aquasecurity/trivy-action@master
         with:
@@ -29,7 +28,26 @@ jobs:
           scan-ref: '.'
           format: 'table'
           severity: 'HIGH,CRITICAL'
-          exit-code: '1' # Hace que el pipeline falle si encuentra hallazgos críticos para cumplir el Quality Gate
+          exit-code: '1'
+
+      # BONUS REQUERIDO: Generación de SBOM en formato CycloneDX JSON
+      - name: Generar SBOM CycloneDX JSON
+        if: always() # Se ejecuta para generar el reporte de inventario
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'cyclonedx'
+          output: 'sbom.json'
+
+      # Subir el archivo SBOM para que se pueda descargar desde GitHub
+      - name: Archivar SBOM generado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.json
+          retention-days: 5
 
       # 2. EJECUCIÓN DE SAST (Escaneo de Código Estático con Semgrep)
       - name: Escaneo SAST con Semgrep
